@@ -7,6 +7,9 @@ canvas.height = window.innerHeight;
 const car = new Car(0, 0); // Start at 0,0
 const input = new InputHandler();
 
+let score = 0;
+const scoreElement = document.getElementById('score');
+
 const buildings = [
     {x: 200, y: 200, w: 100, h: 200, color: '#333'},
     {x: -300, y: 100, w: 150, h: 150, color: '#444'},
@@ -25,6 +28,12 @@ window.addEventListener('resize', resize);
 
 function update() {
     car.update(input);
+
+    // Update Score (based on speed/distance)
+    if (car.speed > 0) {
+        score += Math.floor(car.speed);
+        scoreElement.innerText = `SCORE: ${Math.floor(score/100)}`;
+    }
 
     // Simple Collision (Stop car if hits building)
     // This is a naive implementation (AABB)

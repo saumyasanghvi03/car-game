@@ -34,6 +34,14 @@ p {
     font-size: 14px;
 }
 
+#score {
+    font-size: 24px;
+    color: #ffff00; /* Yellow */
+    margin-top: 10px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #ff0000;
+}
+
 /* Mobile Controls */
 #mobile-controls {
     position: absolute;

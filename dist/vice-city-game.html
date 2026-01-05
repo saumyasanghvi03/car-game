@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vice City 2D</title>
+    <style>body {
+    margin: 0;
+    overflow: hidden;
+    background-color: #000;
+    color: white;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    touch-action: none; /* Prevent zooming/scrolling on mobile */
+}
+
+#gameCanvas {
+    display: block;
+}
+
+#ui {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    pointer-events: none;
+    text-shadow: 2px 2px 0 #ff00cc; /* Neon Pink Shadow */
+}
+
+h1 {
+    color: #00ffff; /* Cyan */
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-style: italic;
+}
+
+p {
+    color: #fff;
+    margin: 5px 0 0 0;
+    font-size: 14px;
+}
+
+#score {
+    font-size: 24px;
+    color: #ffff00; /* Yellow */
+    margin-top: 10px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #ff0000;
+}
+
+/* Mobile Controls */
+#mobile-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    width: 100%;
+    height: 150px;
+    pointer-events: none; /* Let clicks pass through empty areas */
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+#mobile-controls button {
+    pointer-events: auto;
+    background: rgba(255, 0, 204, 0.3); /* Transparent Neon Pink */
+    border: 2px solid #00ffff; /* Cyan Border */
+    color: #fff;
+    font-size: 20px;
+    border-radius: 50%;
+    width: 70px;
+    height: 70px;
+    margin: 10px;
+    touch-action: manipulation;
+    user-select: none;
+    outline: none;
+    font-weight: bold;
+}
+
+#mobile-controls button:active {
+    background: rgba(255, 0, 204, 0.8);
+}
+
+#dpad {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#pedals {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#btn-gas {
+    width: 80px;
+    height: 80px;
+    background: rgba(0, 255, 255, 0.3);
+    border-color: #ff00cc;
+}
+
+#btn-gas:active {
+    background: rgba(0, 255, 255, 0.8);
+}
+
+/* Hide on large screens if desired, but for now keep visible for testing */
+@media (min-width: 1024px) {
+    /* #mobile-controls { display: none; } */
+}</style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui">
+        <h1>Vice City 2D</h1>
+        <p>Use WASD or Arrow Keys to Drive</p>
+        <div id="score">SCORE: 0</div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div id="dpad">
+            <button id="btn-left">←</button>
+            <button id="btn-right">→</button>
+        </div>
+        <div id="pedals">
+            <button id="btn-brake">Brake</button>
+            <button id="btn-gas">Gas</button>
+        </div>
+    </div>
+
+
+
+
+<script>
+class InputHandler {
+    constructor() {
+        this.keys = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            brake: false
+        };
+
+        window.addEventListener('keydown', (e) => this.handleKeyDown(e));
+        window.addEventListener('keyup', (e) => this.handleKeyUp(e));
+
+        this.setupTouchControls();
+    }
+
+    setupTouchControls() {
+        const bindButton = (id, keyName) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+
+            // Touch events
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); this.keys[keyName] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); this.keys[keyName] = false; });
+
+            // Mouse events for testing on PC
+            btn.addEventListener('mousedown', (e) => { this.keys[keyName] = true; });
+            btn.addEventListener('mouseup', (e) => { this.keys[keyName] = false; });
+            btn.addEventListener('mouseleave', (e) => { this.keys[keyName] = false; });
+        };
+
+        bindButton('btn-gas', 'forward');
+        bindButton('btn-brake', 'brake'); // Note: 'brake' logic in Car uses 'brake' key, but let's check mapping.
+        // Logic in Car.js: if (input.keys.brake) ... if (input.keys.backward) ...
+        // 'brake' key (Space) triggers `this.keys.brake`.
+        // 's' triggers `this.keys.backward`.
+        // The UI button says "Brake". Should it reverse?
+        // In GTA, Brake button usually brakes, then reverses.
+        // My Car logic: `brake` only brakes. `backward` accelerates backward.
+        // Let's map 'btn-brake' to 'backward' so it acts as Reverse/Brake composite if implemented,
+        // OR map it to 'brake' and add a 'Reverse' button?
+        // Simpler: Map 'btn-brake' to 'backward' (S key).
+        // Wait, Car logic for 'backward': speed -= acceleration.
+        // This acts as brake if moving forward, then reverse.
+        // Car logic for 'brake': speed approaches 0.
+        // Let's map 'btn-brake' to 'backward' for better playability (Brake/Reverse).
+
+        bindButton('btn-brake', 'backward');
+        bindButton('btn-left', 'left');
+        bindButton('btn-right', 'right');
+    }
+
+    handleKeyDown(e) {
+        switch(e.key) {
+            case 'ArrowUp':
+            case 'w':
+            case 'W':
+                this.keys.forward = true;
+                break;
+            case 'ArrowDown':
+            case 's':
+            case 'S':
+                this.keys.backward = true;
+                break;
+            case 'ArrowLeft':
+            case 'a':
+            case 'A':
+                this.keys.left = true;
+                break;
+            case 'ArrowRight':
+            case 'd':
+            case 'D':
+                this.keys.right = true;
+                break;
+            case ' ':
+                this.keys.brake = true;
+                break;
+        }
+    }
+
+    handleKeyUp(e) {
+        switch(e.key) {
+            case 'ArrowUp':
+            case 'w':
+            case 'W':
+                this.keys.forward = false;
+                break;
+            case 'ArrowDown':
+            case 's':
+            case 'S':
+                this.keys.backward = false;
+                break;
+            case 'ArrowLeft':
+            case 'a':
+            case 'A':
+                this.keys.left = false;
+                break;
+            case 'ArrowRight':
+            case 'd':
+            case 'D':
+                this.keys.right = false;
+                break;
+            case ' ':
+                this.keys.brake = false;
+                break;
+        }
+    }
+}
+class Car {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.width = 30;
+        this.height = 50;
+
+        this.angle = 0;
+        this.speed = 0;
+        this.maxSpeed = 10;
+        this.acceleration = 0.2;
+        this.friction = 0.05;
+        this.turnSpeed = 0.05;
+
+        // Visuals
+        this.color = '#ff00cc'; // Neon Pink
+    }
+
+    update(input) {
+        // Acceleration
+        if (input.keys.forward) {
+            this.speed += this.acceleration;
+        }
+        if (input.keys.backward) {
+            this.speed -= this.acceleration;
+        }
+
+        // Brakes
+        if (input.keys.brake) {
+            if (this.speed > 0) this.speed -= 0.3;
+            if (this.speed < 0) this.speed += 0.3;
+            // Complete stop if slow enough
+            if (Math.abs(this.speed) < 0.3) this.speed = 0;
+        }
+
+        // Friction
+        if (this.speed > 0) {
+            this.speed -= this.friction;
+        }
+        if (this.speed < 0) {
+            this.speed += this.friction;
+        }
+
+        // Stop if speed is negligible
+        if (Math.abs(this.speed) < this.friction) {
+            this.speed = 0;
+        }
+
+        // Cap Max Speed
+        if (this.speed > this.maxSpeed) {
+            this.speed = this.maxSpeed;
+        }
+        if (this.speed < -this.maxSpeed / 2) {
+            this.speed = -this.maxSpeed / 2;
+        }
+
+        // Steering (only when moving)
+        if (this.speed !== 0) {
+            const flip = this.speed > 0 ? 1 : -1;
+            if (input.keys.left) {
+                this.angle -= this.turnSpeed * flip;
+            }
+            if (input.keys.right) {
+                this.angle += this.turnSpeed * flip;
+            }
+        }
+
+        // Move
+        // Angle 0 is UP. x+=sin(a), y-=cos(a) means Positive Angle = Right Turn.
+        this.x += Math.sin(this.angle) * this.speed;
+        this.y -= Math.cos(this.angle) * this.speed;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        // Angle is in radians, 0 is UP.
+        // Canvas rotation is radians clockwise from Right (0).
+        // If Angle=0, we want UP (-PI/2).
+        // If Angle=PI/2 (Right), we want Right (0).
+        // So Rotation = Angle - PI/2 ?
+        // 0 - PI/2 = -PI/2 (UP). Correct.
+        // PI/2 - PI/2 = 0 (Right). Correct.
+        ctx.rotate(this.angle);
+        // Actually, let's just make the car DRAWN pointing UP.
+        // If I draw it -height/2 to +height/2 along Y, it points UP/DOWN.
+        // If I rotate by `angle`, then angle 0 means it points along Y.
+        // Is Y up or down in canvas? Y increases Down.
+        // So angle 0 points DOWN if I draw it standard?
+        // Let's just rotate -PI/2 to align 0 with UP.
+        // Review found that drawing logic draws car facing up/down (Y axis), and movement assumes 0 is Up.
+        // However, canvas Y increases downwards.
+        // Draw logic: rect(-w/2, -h/2, w, h). This is a vertical rectangle.
+        // Angle 0: x+=0, y-=1 (Moves Up).
+        // If I rotate 0, the vertical rectangle points Up/Down.
+        // So no extra rotation is needed if the sprite is already vertical.
+        // Wait, if I drive UP (Angle 0), I want the front of the car to be at -y (top).
+        // The drawing code draws windshield at -height/4 (top half).
+        // So the car is drawn facing UP (negative Y).
+        // So Angle 0 (no rotation) -> facing UP.
+        // Correct.
+
+        // Draw Car Body
+        ctx.fillStyle = this.color;
+        ctx.fillRect(-this.width/2, -this.height/2, this.width, this.height);
+
+        // Draw Windshield
+        ctx.fillStyle = '#00ffff'; // Cyan windshield
+        ctx.fillRect(-this.width/2 + 2, -this.height/4, this.width - 4, this.height/5);
+
+        // Draw Headlights
+        ctx.fillStyle = '#ffff00';
+        ctx.fillRect(-this.width/2 + 2, -this.height/2, 5, 5);
+        ctx.fillRect(this.width/2 - 7, -this.height/2, 5, 5);
+
+        // Draw Roof (darker pink)
+        ctx.fillStyle = '#cc00aa';
+        ctx.fillRect(-this.width/2 + 5, -this.height/2 + 20, this.width - 10, 20);
+
+        ctx.restore();
+    }
+}
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const car = new Car(0, 0); // Start at 0,0
+const input = new InputHandler();
+
+let score = 0;
+const scoreElement = document.getElementById('score');
+
+const buildings = [
+    {x: 200, y: 200, w: 100, h: 200, color: '#333'},
+    {x: -300, y: 100, w: 150, h: 150, color: '#444'},
+    {x: 400, y: -200, w: 100, h: 100, color: '#555'},
+    {x: -200, y: -400, w: 300, h: 50, color: '#666'},
+    // Add some "Neon" buildings
+    {x: 600, y: 100, w: 80, h: 300, color: '#ff00aa'},
+    {x: -600, y: -100, w: 100, h: 400, color: '#00ccff'}
+];
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+
+function update() {
+    car.update(input);
+
+    // Update Score (based on speed/distance)
+    if (car.speed > 0) {
+        score += Math.floor(car.speed);
+        scoreElement.innerText = `SCORE: ${Math.floor(score/100)}`;
+    }
+
+    // Simple Collision (Stop car if hits building)
+    // This is a naive implementation (AABB)
+    for (let b of buildings) {
+        if (car.x + car.width/2 > b.x && car.x - car.width/2 < b.x + b.w &&
+            car.y + car.height/2 > b.y && car.y - car.height/2 < b.y + b.h) {
+            // Collision
+            // Bounce back simply
+            car.speed = -car.speed * 0.5;
+            // Move away using the *new* speed (which is opposite to original direction).
+            // Original move: x += sin * speed.
+            // If we reverse speed, we move backwards.
+            // We want to move backwards to unstuck.
+            // So we should ADD the movement vector with the new (negative) speed?
+            // Wait.
+            // Old Speed = 10. Move = +sin * 10.
+            // New Speed = -5.
+            // We want to move back. i.e. opposite to Old Move.
+            // Opposite to Old Move is -sin * 10.
+            // New Move (normal update) would be +sin * (-5) = -sin * 5.
+            // So just applying normal movement logic with new speed moves us back.
+            // But here we want to force a position change immediately to resolve overlap.
+            // We want to move by, say, -sin * 10 (reverse original step).
+            // Or +sin * newSpeed * factor.
+            // newSpeed is -5. sin * -5 is -5sin. This moves back.
+            // So we should ADD sin * speed (where speed is negative).
+            // The buggy code was subtracting: -sin * (-5) = +5sin. This moves FORWARD again.
+
+            // Correct: Add the vector based on the new negative speed.
+            car.x += Math.sin(car.angle) * car.speed * 2;
+            car.y -= Math.cos(car.angle) * car.speed * 2;
+        }
+    }
+}
+
+function draw() {
+    // Clear Screen
+    ctx.fillStyle = '#0a0a0a'; // Dark background
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+
+    // Camera Follow
+    // Center the car
+    const camX = -car.x + canvas.width / 2;
+    const camY = -car.y + canvas.height / 2;
+    ctx.translate(camX, camY);
+
+    // Draw Grid/Ground
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 2;
+    const gridSize = 100;
+    // Optimize grid drawing to only visible area?
+    // For now, draw a large enough area around car
+    const startX = Math.floor((car.x - canvas.width) / gridSize) * gridSize;
+    const endX = Math.floor((car.x + canvas.width) / gridSize) * gridSize;
+    const startY = Math.floor((car.y - canvas.height) / gridSize) * gridSize;
+    const endY = Math.floor((car.y + canvas.height) / gridSize) * gridSize;
+
+    ctx.beginPath();
+    for (let x = startX; x <= endX; x += gridSize) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+    }
+    for (let y = startY; y <= endY; y += gridSize) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+    }
+    ctx.stroke();
+
+    // Draw Buildings
+    for (let b of buildings) {
+        ctx.fillStyle = b.color;
+        // Add a neon glow effect
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = b.color;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.shadowBlur = 0; // Reset
+    }
+
+    // Draw Car
+    car.draw(ctx);
+
+    ctx.restore();
+
+    requestAnimationFrame(loop);
+}
+
+function loop() {
+    update();
+    draw();
+}
+
+// Start
+loop();
+
+</script>
+</body>
+</html>
