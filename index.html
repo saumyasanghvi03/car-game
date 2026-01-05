@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vice City 2D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui">
+        <h1>Vice City 2D</h1>
+        <p>Use WASD or Arrow Keys to Drive</p>
+        <div id="score">SCORE: 0</div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div id="dpad">
+            <button id="btn-left">←</button>
+            <button id="btn-right">→</button>
+        </div>
+        <div id="pedals">
+            <button id="btn-brake">Brake</button>
+            <button id="btn-gas">Gas</button>
+        </div>
+    </div>
+
+    <script src="js/input.js"></script>
+    <script src="js/car.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
